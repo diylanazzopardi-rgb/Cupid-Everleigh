@@ -1,0 +1,113 @@
+const { 
+  Client, 
+  GatewayIntentBits, 
+  REST, 
+  Routes, 
+  SlashCommandBuilder,
+  PermissionFlagsBits
+} = require('discord.js');
+
+const TOKEN = process.env.TOKEN;
+const CLIENT_ID = process.env.CLIENT_ID;
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers
+  ]
+});
+
+/* =========================
+   SLASH COMMANDS
+========================= */
+
+const commands = [
+
+  new SlashCommandBuilder()
+    .setName('whoismysoulmate')
+    .setDescription('Find out who your soulmate is!'),
+
+  new SlashCommandBuilder()
+    .setName('say')
+    .setDescription('Make the bot say something (Admins only)')
+    .addStringOption(option =>
+      option
+        .setName('message')
+        .setDescription('What should the bot say?')
+        .setRequired(true)
+    )
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+
+].map(command => command.toJSON());
+
+const rest = new REST({ version: '10' }).setToken(TOKEN);
+
+(async () => {
+  try {
+    await rest.put(
+      Routes.applicationCommands(CLIENT_ID),
+      { body: commands }
+    );
+    console.log('Slash commands registered!');
+  } catch (error) {
+    console.error(error);
+  }
+})();
+
+/* =========================
+   BOT READY
+========================= */
+
+client.once('ready', () => {
+  console.log(`Logged in as ${client.user.tag}`);
+});
+
+/* =========================
+   INTERACTIONS
+========================= */
+
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  // 💘 Soulmate Command
+  if (interaction.commandName === 'whoismysoulmate') {
+
+    const members = await interaction.guild.members.fetch();
+    const filteredMembers = members.filter(m => !m.user.bot);
+    const randomMember = filteredMembers.random();
+
+    const compatibility = Math.floor(Math.random() * 101);
+
+    const reasons = [
+      'You both have amazing vibes ✨',
+      'Your energy matches perfectly 💖',
+      'You make each other laugh 😆',
+      'Your personalities just click 🔥',
+      'Cupid personally approved this 💘',
+      'You balance each other out ⚖️'
+    ];
+
+    const reason = reasons[Math.floor(Math.random() * reasons.length)];
+
+    await interaction.reply({
+      content:
+        `💘 **Soulmate Found!** 💘\n\n` +
+        `**Your soulmate:** ${randomMember}\n` +
+        `**Compatibility:** ${compatibility}%\n` +
+        `**Reason:** ${reason}`
+    });
+  }
+
+  // 📢 Say Command (Admin only)
+  if (interaction.commandName === 'say') {
+
+    const message = interaction.options.getString('message');
+
+    await interaction.reply({
+      content: message
+    });
+  }
+
+});
+
+client.login(TOKEN);
